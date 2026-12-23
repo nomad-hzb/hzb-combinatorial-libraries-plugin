@@ -293,7 +293,7 @@ def create_grid(in_array: np.array) -> tuple[list, bool]:
             if np.std(np.diff(p_diff_array[restart_line_posis_ori])) < epsilon:
                 spots_per_line = int(np.mean(np.diff(restart_line_posis_ori)))
             else:
-                raise
+                raise ValueError('Could not determine the number of spots per line.')
         else:
             spots_per_line = len(p_diff_array) + 1
         return np.linspace(0, step_aver * (spots_per_line - 1), spots_per_line)
@@ -656,12 +656,12 @@ def read(
     positions = []  # list of np.arrays with the positions of each spectrum
     spectra = []  # list of np.arrays with the spectra
 
-    deconvolution_rows = []  # list of dicts containing deconvolution results
-    deconvolution_methods = []  # list of strings with the name of the deconvolution method (hopefully all the same)
-    roi_rows = []  # list of dicts containing the roi results
-    layer_rows = []  # list of dicts containing the layer results (atom_percent, weight_percent of element)
-    layer_prop_rows = []  # list of dicts containing layer properties (density, thickness, ...)
-    fit_bkg = []  # list of np.arrays with the fitted background
+    # deconvolution_rows = []  # list of dicts containing deconvolution results
+    # deconvolution_methods = []  # list of strings with the name of the deconvolution method (hopefully all the same)
+    # roi_rows = []  # list of dicts containing the roi results
+    # layer_rows = []  # list of dicts containing the layer results (atom_percent, weight_percent of element)
+    # layer_prop_rows = []  # list of dicts containing layer properties (density, thickness, ...)
+    # fit_bkg = []  # list of np.arrays with the fitted background
     for idx, spx_file_obj in enumerate(file_obj_paths):
         with tempfile.NamedTemporaryFile(delete=False, suffix='.spx') as temp_file:
             temp_file.write(spx_file_obj.read())

@@ -96,14 +96,16 @@ select = [
     # pylint
     "PL",
 ]
+ignore = [
+    #"F403", # 'from module import *' used; unable to detect undefined names
+    "E501",
+    "F401",
+    "PLR2004",
+    "PLC0415", # `import` should be at the top-level of a file
+]
 pylint.max-branches = 25
 pylint.max-statements = 80
-ignore = [
-    "F403", # 'from module import *' used; unable to detect undefined names
-    "PLR2004",
-    "E501",
-    "PLC0415"
-]
+pylint.max-args = 7
 
 fixable = ["ALL"]
 

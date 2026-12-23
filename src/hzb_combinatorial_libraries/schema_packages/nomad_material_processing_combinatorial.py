@@ -24,8 +24,14 @@ from baseclasses.catalysis.catalysissample import (
 from nomad.datamodel.data import (
     ArchiveSection,
 )
+from nomad.datamodel.metainfo.plot import PlotSection
 from nomad.metainfo import Quantity, SubSection
 from nomad_material_processing.combinatorial import CombinatorialSample
+
+from .utils import (
+    add_figure,
+    make_xy_plot,
+)
 
 
 class Conductivity(CombinatorialProperty):
@@ -180,7 +186,7 @@ class Photoluminescence(ArchiveSection):
     plqy = SubSection(section_def=PLQY)
 
 
-class ComplexRefractiveIndex(CombinatorialProperty):
+class ComplexRefractiveIndex(CombinatorialProperty, PlotSection):
     def derive_n_values(self):
         if self.n is not None:
             return len(self.n)
@@ -199,17 +205,6 @@ class ComplexRefractiveIndex(CombinatorialProperty):
         The (real part of the) refractive index of the sample.
         """,
         shape=['n_values'],
-        a_plot=[
-            {
-                'label': 'n data over wavelength',
-                'x': 'photon_wavelength',
-                'y': 'n',
-                'layout': {
-                    'yaxis': {'fixedrange': False},
-                    'xaxis': {'fixedrange': False},
-                },
-            }
-        ],
     )
     k = Quantity(
         type=float,
@@ -217,17 +212,6 @@ class ComplexRefractiveIndex(CombinatorialProperty):
         The attenuation coefficient of the sample.
         """,
         shape=['n_values'],
-        a_plot=[
-            {
-                'label': 'k data over wavelength',
-                'x': 'photon_wavelength',
-                'y': 'k',
-                'layout': {
-                    'yaxis': {'fixedrange': False},
-                    'xaxis': {'fixedrange': False},
-                },
-            }
-        ],
     )
     photon_wavelength = Quantity(
         type=float,
@@ -237,6 +221,24 @@ class ComplexRefractiveIndex(CombinatorialProperty):
         unit='nm',
         shape=['n_values'],
     )
+
+    def normalize(self, archive, logger):
+        super().normalize(archive, logger)
+        self.figures = []
+        for label, y_label, y in (
+            ('n data over wavelength', 'n', self.n),
+            ('k data over wavelength', 'k', self.k),
+        ):
+            if y is None or self.photon_wavelength is None:
+                continue
+            fig = make_xy_plot(
+                self.photon_wavelength,
+                y,
+                title=label,
+                x_label='Photon wavelength',
+                y_label=y_label,
+            )
+            add_figure(self, fig, label)
 
 
 class PhotovoltaicEfficiency(CombinatorialProperty):

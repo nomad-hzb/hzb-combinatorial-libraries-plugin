@@ -387,7 +387,9 @@ def read_uvvis(data_obj_file, reference__obj_file, dark_obj_file):
     dark = _read_file_uvvis(dark_obj_file, columns.copy())
 
     if spectrums is None or reference is None or dark is None:
-        raise
+        raise ValueError(
+            'Missing UV-Vis data: spectra, reference and dark are all required.'
+        )
     spectrum_data = spectrums[1]
     spectrum_data[spectrums[1].columns[4:]] = (
         spectrums[1][spectrums[1].columns[4:]] - dark[1][dark[1].columns[4:]].values
