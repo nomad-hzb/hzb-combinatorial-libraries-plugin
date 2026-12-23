@@ -17,9 +17,12 @@
 #
 import datetime
 import os
+import tempfile
 
 import numpy as np
 import pandas as pd
+import qrcode
+import xarray as xr
 from baseclasses.characterizations import (
     XRFComposition,
     XRFLayer,
@@ -56,6 +59,7 @@ from nomad.datamodel.metainfo.basesections import (
     PubChemPureSubstanceSection,
     PureSubstanceComponent,
 )
+from nomad.datamodel.metainfo.plot import PlotSection
 from nomad.metainfo import Quantity, SchemaPackage, Section, SubSection
 from nomad.metainfo.metainfo import (
     Category,
@@ -89,11 +93,29 @@ from nomad_material_processing.vapor_deposition.pvd.thermal import (
     ThermalEvaporationSource,
     ThermalEvaporationStep,
 )
+from PIL import ImageDraw, ImageFont
 from structlog.stdlib import (
     BoundLogger,
 )
 
+from hzb_combinatorial_libraries.schema_packages.file_parser.conductivity_parser import (
+    read_conductivity,
+)
+from hzb_combinatorial_libraries.schema_packages.file_parser.pl_parser import (
+    read_file_pl_unold,
+)
+from hzb_combinatorial_libraries.schema_packages.file_parser.uvvis_parser import (
+    read_uvvis,
+)
+from hzb_combinatorial_libraries.schema_packages.file_parser.xrf_spx_parser import (
+    read as xrf_read,
+)
+
 from .nomad_material_processing_combinatorial import ThinFilmCombinatorialSample
+from .utils import (
+    add_figure,
+    make_multi_xy_plot,
+)
 
 m_package = SchemaPackage()
 
@@ -153,9 +175,6 @@ class UnoldLibrary(CombinatorialLibrary, EntryData):
             path = os.path.dirname(f.name)
 
         if self.lab_id:
-            import qrcode
-            from PIL import ImageDraw, ImageFont
-
             msg = f'{self.lab_id}#'
             img = qrcode.make(msg)
             Im = ImageDraw.Draw(img)
@@ -201,7 +220,7 @@ def load_XRF_txt(input_file):
             names=col,
             header=None,
             skiprows=2,
-            sep='\s{2,}',
+            sep=r'\s{2,}',
             decimal=',',
             index_col=0,
         )
@@ -211,7 +230,7 @@ def load_XRF_txt(input_file):
             names=col,
             header=None,
             skiprows=2,
-            sep='\s{2,}',
+            sep=r'\s{2,}',
             decimal='.',
             index_col=0,
         )
@@ -278,14 +297,10 @@ class UnoldXRFMeasurementLibrary(XRFLibrary, EntryData):
             try:
                 with archive.m_context.raw_file(file_path, 'rt') as f:
                     pass
-            except:
+            except (OSError, KeyError):
                 file_path = os.path.join(self.data_folder, self.composition_file)
 
             measurements = []
-
-            from hzb_combinatorial_libraries.schema_packages.file_parser.xrf_spx_parser import (
-                read as xrf_read,
-            )
 
             files = [
                 os.path.basename(file.path)
@@ -411,10 +426,6 @@ class UnoldUVvisReflectionMeasurementLibrary(UVvisMeasurementLibrary, EntryData)
         if self.data_file and self.reference_file and self.dark_file:
             measurements = []
 
-            from hzb_combinatorial_libraries.schema_packages.file_parser.uvvis_parser import (
-                read_uvvis,
-            )
-
             with (
                 archive.m_context.raw_file(self.data_file, 'rt') as data_f,
                 archive.m_context.raw_file(self.reference_file, 'rt') as ref_f,
@@ -476,10 +487,6 @@ class UnoldTRPLMeasurementLibrary(
                     archive, self, '_'.join(file_name.split('_')[0:4]).strip('#')
                 )
         if self.data_file:
-            import tempfile
-
-            import xarray as xr
-
             with archive.m_context.raw_file(self.data_file, 'rb') as f:
                 file_content = f.read()
                 with tempfile.NamedTemporaryFile(
@@ -564,10 +571,6 @@ class UnoldUVvisTransmissionMeasurementLibrary(UVvisMeasurementLibrary, EntryDat
         if self.data_file and self.reference_file and self.dark_file:
             measurements = []
 
-            from hzb_combinatorial_libraries.schema_packages.file_parser.uvvis_parser import (
-                read_uvvis,
-            )
-
             with (
                 archive.m_context.raw_file(self.data_file, 'rt') as data_f,
                 archive.m_context.raw_file(self.reference_file, 'rt') as ref_f,
@@ -603,7 +606,7 @@ class UnoldUVvisTransmissionMeasurementLibrary(UVvisMeasurementLibrary, EntryDat
         super().normalize(archive, logger)
 
 
-class UnoldPLMeasurementLibrary(PLMeasurementLibrary, EntryData):
+class UnoldPLMeasurementLibrary(PLMeasurementLibrary, EntryData, PlotSection):
     m_def = Section(
         label='Unold lab PL Measurement Library',
         categories=[UnoldLabCategory],
@@ -615,20 +618,6 @@ class UnoldPLMeasurementLibrary(PLMeasurementLibrary, EntryData):
                 ]
             ),
         ),
-        a_plot=[
-            {
-                'x': 'wavelength',
-                'y': 'measurements/:/data/intensity',
-                'layout': {
-                    'yaxis': {'fixedrange': False},
-                    'xaxis': {'fixedrange': False},
-                },
-                'config': {
-                    'scrollZoom': True,
-                    'staticPlot': False,
-                },
-            }
-        ],
     )
 
     def normalize(self, archive, logger):
@@ -640,10 +629,6 @@ class UnoldPLMeasurementLibrary(PLMeasurementLibrary, EntryData):
                 )
         if self.data_file:
             measurements = []
-
-            from hzb_combinatorial_libraries.schema_packages.file_parser.pl_parser import (
-                read_file_pl_unold,
-            )
 
             with archive.m_context.raw_file(self.data_file, 'rt') as f:
                 md, df = read_file_pl_unold(f)
@@ -680,6 +665,25 @@ class UnoldPLMeasurementLibrary(PLMeasurementLibrary, EntryData):
 
         super().normalize(archive, logger)
 
+        self.figures = []
+        if self.wavelength is not None and self.measurements:
+            fig = make_multi_xy_plot(
+                [
+                    (
+                        m.name,
+                        self.wavelength,
+                        m.data.intensity if m.data is not None else None,
+                    )
+                    for m in self.measurements
+                ],
+                title='PL spectra',
+                x_label='Wavelength',
+                y_label='Intensity',
+                hovermode='closest',
+                showlegend=False,
+            )
+            add_figure(self, fig, 'PL spectra')
+
 
 class UnoldConductivityMeasurementLibrary(ConductivityMeasurementLibrary, EntryData):
     m_def = Section(
@@ -706,10 +710,6 @@ class UnoldConductivityMeasurementLibrary(ConductivityMeasurementLibrary, EntryD
 
         if self.data_file:
             measurements = []
-
-            from hzb_combinatorial_libraries.schema_packages.file_parser.conductivity_parser import (
-                read_conductivity,
-            )
 
             with archive.m_context.raw_file(self.data_file, 'rt') as f:
                 md, df = read_conductivity(f)
@@ -757,7 +757,7 @@ default_source_mapping = {
 }
 
 
-class UnoldThermalEvaporation(ThermalEvaporation, EntryData):
+class UnoldThermalEvaporation(ThermalEvaporation, EntryData, PlotSection):
     """
     Class autogenerated from yaml schema.
     """
@@ -766,28 +766,6 @@ class UnoldThermalEvaporation(ThermalEvaporation, EntryData):
         categories=[UnoldLabCategory],
         label='Thermal Evaporation Process',
         links=['http://purl.obolibrary.org/obo/CHMO_0001360'],
-        a_plot=[
-            dict(
-                label='Impinging flux',
-                x='steps/:/sources/:/impinging_flux/:/time',
-                y='steps/:/sources/:/impinging_flux/:/value',
-            ),
-            dict(
-                label='Temperature',
-                x='steps/:/sources/:/vapor_source/temperature/time',
-                y='steps/:/sources/:/vapor_source/temperature/value',
-            ),
-            dict(
-                label='Pressure',
-                x='steps/:/environment/pressure/time',
-                y='steps/:/environment/pressure/value',
-                layout=dict(
-                    yaxis=dict(
-                        type='log',
-                    ),
-                ),
-            ),
-        ],
     )
     log_file = Quantity(
         type=str,
@@ -809,16 +787,13 @@ class UnoldThermalEvaporation(ThermalEvaporation, EntryData):
             logger (BoundLogger): A structlog logger.
         """
         with archive.m_context.raw_file(archive.metadata.mainfile) as f:
-            path = os.path.dirname(f.name)
+            # path = os.path.dirname(f.name)
             file_name = os.path.basename(f.name)
             if not self.samples:
                 set_sample_reference(
                     archive, self, '_'.join(file_name.split('_')[0:4]).strip('#')
                 )
         if self.log_file:
-            import numpy as np
-            import pandas as pd
-
             with archive.m_context.raw_file(self.log_file, 'rt') as fh:
                 line = fh.readline().strip()
                 metadata = {}
@@ -886,8 +861,8 @@ class UnoldThermalEvaporation(ThermalEvaporation, EntryData):
                 else:
                     name = 'post'
                 sources = []
-                for source_nr in source_materials:
-                    source = f'{source_nr} - {source_materials[source_nr]}'
+                for source_nr, formula in source_materials.items():
+                    source = f'{source_nr} - {formula}'
                     vapour_source = ThermalEvaporationHeater(
                         temperature=ThermalEvaporationHeaterTemperature(
                             value=step[f'{source} T'] + 273.15,
@@ -901,7 +876,7 @@ class UnoldThermalEvaporation(ThermalEvaporation, EntryData):
                     material = [
                         PureSubstanceComponent(
                             pure_substance=PubChemPureSubstanceSection(
-                                molecular_formula=source_materials[source_nr],
+                                molecular_formula=formula,
                             )
                         )
                     ]
@@ -913,7 +888,7 @@ class UnoldThermalEvaporation(ThermalEvaporation, EntryData):
                         measurement_type='Quartz Crystal Microbalance',
                     )
                     thermal_evaporation_source = ThermalEvaporationSource(
-                        name=source_materials[source_nr],
+                        name=formula,
                         material=material,
                         impinging_flux=[impinging_flux],
                         vapor_source=vapour_source,
@@ -952,6 +927,40 @@ class UnoldThermalEvaporation(ThermalEvaporation, EntryData):
             self.steps = steps
 
         super().normalize(archive, logger)
+        self._add_figures()
+
+    def _add_figures(self):
+        """Create the impinging flux, temperature and pressure plots from the steps."""
+        self.figures = []
+        flux, temperature, pressure = [], [], []
+        for step in self.steps or []:
+            step_name = step.name or ''
+            for source in step.sources or []:
+                trace_name = f'{step_name} - {source.name}'
+                for flux_item in source.impinging_flux or []:
+                    flux.append((trace_name, flux_item.time, flux_item.value))
+                heater = source.vapor_source
+                if heater is not None and heater.temperature is not None:
+                    temperature.append(
+                        (trace_name, heater.temperature.time, heater.temperature.value)
+                    )
+            pressure_section = step.environment.pressure if step.environment else None
+            if pressure_section is not None:
+                pressure.append(
+                    (step_name, pressure_section.time, pressure_section.value)
+                )
+
+        for label, traces, y_label, kwargs in (
+            ('Impinging flux', flux, 'Impinging flux', {}),
+            ('Temperature', temperature, 'Temperature', {}),
+            ('Pressure', pressure, 'Pressure', {'yaxis_type': 'log'}),
+        ):
+            if not any(t[1] is not None and t[2] is not None for t in traces):
+                continue
+            fig = make_multi_xy_plot(
+                traces, label, 'Time', y_label, hovermode='closest', **kwargs
+            )
+            add_figure(self, fig, label)
 
 
 class PixelProperty(EntryData):

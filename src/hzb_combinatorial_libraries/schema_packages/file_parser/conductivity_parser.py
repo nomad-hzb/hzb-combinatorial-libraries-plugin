@@ -1,7 +1,6 @@
 # from xarray import Dataset
 # from scipy.signal import savgol_filter
 
-import numpy as np
 import pandas as pd
 
 
@@ -13,12 +12,7 @@ def read_conductivity(file_handle: str):
         value = line_split[1].strip().strip('"')
         header[key] = value
         line_split = file_handle.readline().split(';')
-    wavelengths = np.array(line_split[-1].strip().split(','))
+    # wavelengths = np.array(line_split[-1].strip().split(','))
     columns = ['x', 'y', 'z', 'resistance']
     df = pd.read_csv(file_handle, names=columns, delimiter=';|,', engine='python')
     return header, df.dropna(axis=1)
-
-
-# file = "/home/a2853/Documents/Projects/nomad/thomas/HZB_FaAk_20240426_4025-12#Resistance2024_04_25_0941.csv"
-# h, df = read_conductivity(file)
-# df

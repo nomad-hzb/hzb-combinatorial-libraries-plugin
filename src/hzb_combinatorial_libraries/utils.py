@@ -5,7 +5,6 @@ from nomad.search import search
 
 
 def search_data(archive, sample_id, entry_type):
-    from nomad.search import search
 
     entry_id = get_entryid(archive, sample_id)
     q = {
@@ -23,9 +22,9 @@ def search_data(archive, sample_id, entry_type):
             continue
         with files.UploadFiles.get(upload_id=res['upload_id']).read_archive(
             entry_id=res['entry_id']
-        ) as archive:
+        ) as entry_archive:
             entry_id = res['entry_id']
-            data.append(archive[entry_id]['data'])
+            data.append(entry_archive[entry_id]['data'])
 
     return data
 
