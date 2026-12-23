@@ -35,6 +35,16 @@ from nomad.metainfo import (
 from nomad.parsing import MatchingParser
 from nomad_material_processing.utils import create_archive
 
+from hzb_combinatorial_libraries.schema_packages.hzb_library_package import (
+    UnoldConductivityMeasurementLibrary,
+    UnoldPLMeasurementLibrary,
+    UnoldThermalEvaporation,
+    UnoldTRPLMeasurementLibrary,
+    UnoldUVvisReflectionMeasurementLibrary,
+    UnoldUVvisTransmissionMeasurementLibrary,
+    UnoldXRFMeasurementLibrary,
+)
+
 
 class ParsedFile(EntryData):
     activity = Quantity(
@@ -47,15 +57,6 @@ class ParsedFile(EntryData):
 
 class PVDPParser(MatchingParser):
     def parse(self, mainfile: str, archive: EntryArchive, logger) -> None:
-        from hzb_combinatorial_libraries.schema_packages.hzb_library_package import (
-            UnoldConductivityMeasurementLibrary,
-            UnoldPLMeasurementLibrary,
-            UnoldThermalEvaporation,
-            UnoldTRPLMeasurementLibrary,
-            UnoldUVvisReflectionMeasurementLibrary,
-            UnoldUVvisTransmissionMeasurementLibrary,
-            UnoldXRFMeasurementLibrary,
-        )
 
         entry = None
         file = mainfile.rsplit('/', maxsplit=1)[-1]

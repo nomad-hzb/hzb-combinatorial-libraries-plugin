@@ -1,7 +1,6 @@
 # from xarray import Dataset
 # from scipy.signal import savgol_filter
 
-import numpy as np
 import pandas as pd
 
 

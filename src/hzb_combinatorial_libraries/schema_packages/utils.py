@@ -1,6 +1,5 @@
 import plotly.graph_objects as go
 from baseclasses.helper.utilities import get_reference, search_entry_by_id
-from nomad import files
 from nomad.datamodel.metainfo.basesections import CompositeSystemReference
 from nomad.datamodel.metainfo.plot import PlotlyFigure
 from nomad.search import search

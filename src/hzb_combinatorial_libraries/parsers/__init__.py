@@ -1,10 +1,10 @@
 from nomad.config.models.plugins import ParserEntryPoint
 
+from hzb_combinatorial_libraries.parsers.hzb_library_parser import PVDPParser
+
 
 class HZBLibraryParserEntryPoint(ParserEntryPoint):
     def load(self):
-        from hzb_combinatorial_libraries.parsers.hzb_library_parser import PVDPParser
-
         return PVDPParser(**self.model_dump())
 
 

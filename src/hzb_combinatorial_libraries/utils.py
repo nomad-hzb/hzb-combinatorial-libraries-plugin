@@ -5,7 +5,6 @@ from nomad.search import search
 
 
 def search_data(archive, sample_id, entry_type):
-    from nomad.search import search
 
     entry_id = get_entryid(archive, sample_id)
     q = {

@@ -17,9 +17,12 @@
 #
 import datetime
 import os
+import tempfile
 
 import numpy as np
 import pandas as pd
+import qrcode
+import xarray as xr
 from baseclasses.characterizations import (
     XRFComposition,
     XRFLayer,
@@ -90,8 +93,22 @@ from nomad_material_processing.vapor_deposition.pvd.thermal import (
     ThermalEvaporationSource,
     ThermalEvaporationStep,
 )
+from PIL import ImageDraw, ImageFont
 from structlog.stdlib import (
     BoundLogger,
+)
+
+from hzb_combinatorial_libraries.schema_packages.file_parser.conductivity_parser import (
+    read_conductivity,
+)
+from hzb_combinatorial_libraries.schema_packages.file_parser.pl_parser import (
+    read_file_pl_unold,
+)
+from hzb_combinatorial_libraries.schema_packages.file_parser.uvvis_parser import (
+    read_uvvis,
+)
+from hzb_combinatorial_libraries.schema_packages.file_parser.xrf_spx_parser import (
+    read as xrf_read,
 )
 
 from .nomad_material_processing_combinatorial import ThinFilmCombinatorialSample
@@ -158,9 +175,6 @@ class UnoldLibrary(CombinatorialLibrary, EntryData):
             path = os.path.dirname(f.name)
 
         if self.lab_id:
-            import qrcode
-            from PIL import ImageDraw, ImageFont
-
             msg = f'{self.lab_id}#'
             img = qrcode.make(msg)
             Im = ImageDraw.Draw(img)
@@ -288,10 +302,6 @@ class UnoldXRFMeasurementLibrary(XRFLibrary, EntryData):
 
             measurements = []
 
-            from hzb_combinatorial_libraries.schema_packages.file_parser.xrf_spx_parser import (
-                read as xrf_read,
-            )
-
             files = [
                 os.path.basename(file.path)
                 for file in archive.m_context.upload_files.raw_directory_list(
@@ -416,10 +426,6 @@ class UnoldUVvisReflectionMeasurementLibrary(UVvisMeasurementLibrary, EntryData)
         if self.data_file and self.reference_file and self.dark_file:
             measurements = []
 
-            from hzb_combinatorial_libraries.schema_packages.file_parser.uvvis_parser import (
-                read_uvvis,
-            )
-
             with (
                 archive.m_context.raw_file(self.data_file, 'rt') as data_f,
                 archive.m_context.raw_file(self.reference_file, 'rt') as ref_f,
@@ -481,10 +487,6 @@ class UnoldTRPLMeasurementLibrary(
                     archive, self, '_'.join(file_name.split('_')[0:4]).strip('#')
                 )
         if self.data_file:
-            import tempfile
-
-            import xarray as xr
-
             with archive.m_context.raw_file(self.data_file, 'rb') as f:
                 file_content = f.read()
                 with tempfile.NamedTemporaryFile(
@@ -569,10 +571,6 @@ class UnoldUVvisTransmissionMeasurementLibrary(UVvisMeasurementLibrary, EntryDat
         if self.data_file and self.reference_file and self.dark_file:
             measurements = []
 
-            from hzb_combinatorial_libraries.schema_packages.file_parser.uvvis_parser import (
-                read_uvvis,
-            )
-
             with (
                 archive.m_context.raw_file(self.data_file, 'rt') as data_f,
                 archive.m_context.raw_file(self.reference_file, 'rt') as ref_f,
@@ -631,10 +629,6 @@ class UnoldPLMeasurementLibrary(PLMeasurementLibrary, EntryData, PlotSection):
                 )
         if self.data_file:
             measurements = []
-
-            from hzb_combinatorial_libraries.schema_packages.file_parser.pl_parser import (
-                read_file_pl_unold,
-            )
 
             with archive.m_context.raw_file(self.data_file, 'rt') as f:
                 md, df = read_file_pl_unold(f)
@@ -716,10 +710,6 @@ class UnoldConductivityMeasurementLibrary(ConductivityMeasurementLibrary, EntryD
 
         if self.data_file:
             measurements = []
-
-            from hzb_combinatorial_libraries.schema_packages.file_parser.conductivity_parser import (
-                read_conductivity,
-            )
 
             with archive.m_context.raw_file(self.data_file, 'rt') as f:
                 md, df = read_conductivity(f)
@@ -804,9 +794,6 @@ class UnoldThermalEvaporation(ThermalEvaporation, EntryData, PlotSection):
                     archive, self, '_'.join(file_name.split('_')[0:4]).strip('#')
                 )
         if self.log_file:
-            import numpy as np
-            import pandas as pd
-
             with archive.m_context.raw_file(self.log_file, 'rt') as fh:
                 line = fh.readline().strip()
                 metadata = {}
